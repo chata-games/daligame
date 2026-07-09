@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#b5121b">
+    <title>CAMINO A LA GLORIA -- Mistrovství světa 2026</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <canvas id="game" aria-label="CAMINO A LA GLORIA fotbalová hra"></canvas>
+
+    <div id="menu" class="screen menu-screen">
+      <div class="poster" id="poster"></div>
+      <div class="menu-panel">
+        <h1>CAMINO A LA GLORIA <span>Mistrovství světa 2026</span></h1>
+        <p>Lamine Yamal #19 vede Španělsko v arkádové soutěži 5v5.</p>
+        <div class="menu-actions">
+          <button data-action="tournament">Turnaj</button>
+          <button data-action="quick">Rychlý zápas</button>
+        </div>
+        <p class="hint">Mobil: joystick + PAS / STŘELA / SPRINT. Klávesnice: WASD/Šipky, X pas, C střela, Shift sprint.</p>
+      </div>
+    </div>
+
+    <div id="hud" class="hud hidden">
+      <div class="score-chip"><span class="flag esp"></span><b id="scoreText">ESP 0-0 NED</b><span class="flag rival"></span></div>
+      <div id="clock" class="clock">00'</div>
+      <div class="bars">
+        <label>ENERGIE</label><div class="bar"><span id="staminaFill"></span></div>
+        <label>STŘELA</label><div class="bar shot"><span id="chargeFill"></span></div>
+      </div>
+    </div>
+
+    <button id="mute" class="mute" aria-label="Vypnout zvuk">♪</button>
+    <div id="overlay" class="overlay hidden"></div>
+
+    <div id="touch" class="touch-layer" aria-hidden="true">
+      <div id="stick" class="stick hidden"><div></div></div>
+      <button id="passBtn" class="touch-btn pass">PAS</button>
+      <button id="shootBtn" class="touch-btn shoot"><span></span>STŘELA</button>
+      <button id="sprintBtn" class="touch-btn sprint">SPRINT</button>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
