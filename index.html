@@ -1,47 +1,144 @@
 <!doctype html>
-<html lang="cs">
+<html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#b5121b">
-    <title>CAMINO A LA GLORIA -- Mistrovství světa 2026</title>
-    <link rel="stylesheet" href="styles.css">
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#08151e" />
+    <meta
+      name="description"
+      content="Your number. Your nation. Your moment. Lead Spain through three knockout matches in this free arcade football game."
+    />
+    <title>Camino a la Gloria · DaliGame</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2720%27 fill=%27%23e63f43%27/%3E%3Ctext x=%2750%27 y=%2770%27 text-anchor=%27middle%27 font-size=%2766%27 fill=%27white%27%3E19%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <canvas id="game" aria-label="CAMINO A LA GLORIA fotbalová hra"></canvas>
-
-    <div id="menu" class="screen menu-screen">
-      <div class="poster" id="poster"></div>
-      <div class="menu-panel">
-        <h1>CAMINO A LA GLORIA <span>Mistrovství světa 2026</span></h1>
-        <p>Lamine Yamal #19 vede Španělsko v arkádové soutěži 5v5.</p>
-        <div class="menu-actions">
-          <button data-action="tournament">Turnaj</button>
-          <button data-action="quick">Rychlý zápas</button>
+    <main id="app">
+      <section id="menu" class="screen menu">
+        <div class="hero-art" aria-hidden="true"></div>
+        <header class="menu-header">
+          <a href="../" class="brand"
+            ><span class="brand-icon">c.</span> CHATA GAMES</a
+          ><span class="edition">DALI GAME <i></i> FOOTBALL / 2026</span>
+        </header>
+        <div class="menu-copy">
+          <div class="eyebrow"><span></span> ONE PLAYER. A WHOLE NATION.</div>
+          <h1>CAMINO<br />A LA <em>GLORIA.</em></h1>
+          <p class="intro">
+            The ball is at your feet.<br />Take Spain all the way.
+          </p>
+          <div class="player-tag">
+            <span class="flag esp"></span><b>19</b
+            ><span>LAMINE YAMAL<small>YOUR PLAYER · SPAIN</small></span>
+          </div>
+          <button id="tournament" class="primary" disabled>
+            <span
+              ><small>THREE MATCHES. ONE TROPHY.</small
+              ><strong id="tournament-label">Road to glory</strong></span
+            ><span class="arrow">↗</span>
+          </button>
+          <div class="secondary-row">
+            <button id="quick" class="secondary" disabled>
+              Quick match <span>→</span></button
+            ><button id="training" class="secondary" disabled>
+              Training <span>↗</span>
+            </button>
+          </div>
+          <div class="menu-options">
+            <button id="how">How to play</button><span>·</span
+            ><label for="difficulty">Level</label
+            ><select id="difficulty">
+              <option value="rookie">Rookie</option>
+              <option value="club" selected>Club</option></select
+            ><button id="sound" aria-pressed="false">Sound on</button>
+          </div>
+          <p id="loading" role="status">Preparing the pitch…</p>
         </div>
-        <p class="hint">Mobil: joystick + PAS / STŘELA / SPRINT. Klávesnice: WASD/Šipky, X pas, C střela, Shift sprint.</p>
+        <div class="art-caption">
+          <span>THE NEXT CHAPTER IS YOURS</span><b>MAKE IT<br />COUNT.</b>
+        </div>
+        <footer class="menu-footer">
+          <span>THE ROAD TO GLORY</span>
+          <div class="route">
+            <span id="route-0"><b>01</b> NETHERLANDS</span><i></i
+            ><span id="route-1"><b>02</b> FRANCE</span><i></i
+            ><span id="route-2"><b>03</b> ARGENTINA <b>🏆</b></span>
+          </div>
+          <span class="footer-note">5-A-SIDE · 90-SECOND MATCHES</span>
+        </footer>
+      </section>
+      <section id="match" class="screen hidden" aria-label="Football match">
+        <canvas
+          id="game"
+          aria-label="Football pitch. Move with arrow keys or WASD. X passes or tackles. Hold and release C to shoot. Shift sprints."
+        ></canvas>
+        <header class="match-header">
+          <div class="match-brand">
+            c.<span
+              >CAMINO A LA GLORIA<small id="stage">QUARTER-FINAL</small></span
+            >
+          </div>
+          <div class="scoreboard">
+            <span class="team"><i class="flag esp"></i> ESP</span
+            ><strong id="score">0 <span>:</span> 0</strong
+            ><span class="team"
+              ><i id="rival-flag" class="flag ned"></i
+              ><span id="rival">NED</span></span
+            >
+            <div id="clock">00′</div>
+          </div>
+          <div class="match-tools">
+            <button id="match-sound" aria-label="Mute sound">♪</button
+            ><button id="pause" aria-label="Pause match">Ⅱ</button>
+          </div>
+        </header>
+        <div id="match-tip" class="match-tip">YOU ARE #19 · ATTACK →</div>
+        <div id="announcement" class="announcement hidden" role="status"></div>
+        <div class="match-bottom">
+          <div class="player-status">
+            <b>19</b>
+            <div>
+              <span>YAMAL <small id="possession">ON THE BALL</small></span>
+              <div class="stamina"><i id="stamina"></i></div>
+            </div>
+          </div>
+          <div class="keyboard-help">
+            <kbd>W A S D</kbd> move <kbd>X</kbd> pass / tackle <kbd>C</kbd> hold
+            to shoot <kbd>⇧</kbd> sprint
+          </div>
+          <span id="phase">1ST HALF</span>
+        </div>
+        <div id="touch-controls">
+          <div id="joystick" aria-label="Move joystick">
+            <div class="joystick-ring"><span id="stick"></span></div>
+            <small>MOVE</small>
+          </div>
+          <div class="action-buttons">
+            <button id="sprint" class="action sprint">SPRINT</button
+            ><button id="pass" class="action pass">PASS</button
+            ><button id="shoot" class="action shoot">
+              <span>SHOOT</span><small>HOLD + RELEASE</small><i id="charge"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+      <div
+        id="modal"
+        class="modal hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
+        <div class="modal-card" id="modal-card"></div>
       </div>
-    </div>
-
-    <div id="hud" class="hud hidden">
-      <div class="score-chip"><span class="flag esp"></span><b id="scoreText">ESP 0-0 NED</b><span class="flag rival"></span></div>
-      <div id="clock" class="clock">00'</div>
-      <div class="bars">
-        <label>ENERGIE</label><div class="bar"><span id="staminaFill"></span></div>
-        <label>STŘELA</label><div class="bar shot"><span id="chargeFill"></span></div>
-      </div>
-    </div>
-
-    <button id="mute" class="mute" aria-label="Vypnout zvuk">♪</button>
-    <div id="overlay" class="overlay hidden"></div>
-
-    <div id="touch" class="touch-layer" aria-hidden="true">
-      <div id="stick" class="stick hidden"><div></div></div>
-      <button id="passBtn" class="touch-btn pass">PAS</button>
-      <button id="shootBtn" class="touch-btn shoot"><span></span>STŘELA</button>
-      <button id="sprintBtn" class="touch-btn sprint">SPRINT</button>
-    </div>
-
+      <div id="toast" class="toast hidden" role="status"></div>
+    </main>
     <script type="module" src="src/main.js"></script>
   </body>
 </html>

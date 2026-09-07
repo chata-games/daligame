@@ -1,78 +1,286 @@
+import { PITCH } from "./game.js";
 export class Renderer {
   constructor(canvas, assets) {
-    this.canvas = canvas; this.ctx = canvas.getContext("2d", { alpha: false });
-    this.assets = assets; this.dpr = 1; this.w = 0; this.h = 0;
-    this.grassPattern = null; addEventListener("resize", () => this.resize()); this.resize();
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d", { alpha: false });
+    this.assets = assets;
+    this.time = 0;
+    this.effects = [];
+    this.resize();
+    addEventListener("resize", () => this.resize());
   }
   resize() {
-    this.dpr = Math.min(2.5, devicePixelRatio || 1); this.w = innerWidth; this.h = innerHeight;
-    this.canvas.width = Math.floor(this.w * this.dpr); this.canvas.height = Math.floor(this.h * this.dpr);
-    this.canvas.style.width = `${this.w}px`; this.canvas.style.height = `${this.h}px`;
-    this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0); this.makeGrass();
+    this.w = innerWidth;
+    this.h = innerHeight;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.portrait = this.h > this.w;
+    const touch = matchMedia("(pointer:coarse)").matches || this.w <= 1024;
+    this.top = this.h < 600 && !this.portrait ? 76 : 108;
+    this.bottom = this.portrait ? 218 : touch ? 80 : 90;
+    const avail = Math.max(130, this.h - this.top - this.bottom);
+    this.scale = Math.min(
+      (this.w - 30) / (this.portrait ? 740 : 1140),
+      avail / (this.portrait ? 1140 : 740),
+    );
+    this.cx = this.w / 2;
+    this.cy = this.top + avail / 2;
   }
-  makeGrass() {
-    const c = document.createElement("canvas"); c.width = c.height = 96; const g = c.getContext("2d");
-    g.fillStyle = "#126b32"; g.fillRect(0,0,96,96);
-    for (let y=0;y<96;y+=6){ g.fillStyle = y%12 ? "#147638" : "#0f5b2b"; g.fillRect(0,y,96,6); }
-    for (let i=0;i<260;i++){ g.fillStyle = `rgba(255,255,255,${Math.random()*0.08})`; g.fillRect(Math.random()*96,Math.random()*96,1,1); }
-    this.grassPattern = this.ctx.createPattern(c,"repeat");
+  point(x, y) {
+    return this.portrait
+      ? {
+          x: this.cx + (y - 310) * this.scale,
+          y: this.cy - (x - 500) * this.scale,
+        }
+      : {
+          x: this.cx + (x - 500) * this.scale,
+          y: this.cy + (y - 310) * this.scale,
+        };
   }
-  draw(game) {
-    const ctx = this.ctx, cam = game.camera;
-    const ox = clamp(this.w/2 - cam.x, this.w - game.pitch.w - 30, 30), oy = clamp(this.h/2 - cam.y, this.h - game.pitch.h - 30, 30);
-    ctx.setTransform(this.dpr,0,0,this.dpr,0,0); ctx.clearRect(0,0,this.w,this.h);
-    ctx.save(); ctx.translate(ox, oy); this.pitch(game); this.entities(game); ctx.restore(); this.particles(game, ox, oy);
+  goalEffect(team) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (let i = 0; i < 65; i++)
+      this.effects.push({
+        x: this.w / 2,
+        y: this.h * 0.35,
+        vx: (Math.random() - 0.5) * 450,
+        vy: -Math.random() * 240,
+        life: 2 + Math.random(),
+        c: team === 0 ? ["#f3cf7a", "#ef484b", "#f9eee0"][i % 3] : "#cbdde5",
+      });
   }
-  pitch(game) {
-    const ctx=this.ctx,w=game.pitch.w,h=game.pitch.h;
-    const grass=this.assets.grass;
-    if (grass?.ok && !this.grassImgPattern) this.grassImgPattern = ctx.createPattern(grass.img,"repeat");
-    ctx.fillStyle = this.grassImgPattern || this.grassPattern; ctx.fillRect(0,0,w,h);
-    for(let x=0;x<w;x+=170){ctx.fillStyle=x/170%2<1?"#ffffff08":"#00000008";ctx.fillRect(x,0,170,h);}
-    ctx.strokeStyle="#f4fff0";ctx.lineWidth=5;ctx.globalAlpha=.95;ctx.strokeRect(12,12,w-24,h-24);
-    line(ctx,w/2,12,w/2,h-12); circle(ctx,w/2,h/2,118); circle(ctx,w/2,h/2,5,true);
-    ctx.strokeRect(12,h/2-210,235,420);ctx.strokeRect(12,h/2-118,90,236);ctx.strokeRect(w-247,h/2-210,235,420);ctx.strokeRect(w-102,h/2-118,90,236);
-    ctx.fillStyle="#e9eef0";ctx.fillRect(-34,h/2-128,46,256);ctx.fillRect(w-12,h/2-128,46,256);
-    ctx.strokeStyle="#ffffff70";ctx.lineWidth=2;for(let y=h/2-120;y<h/2+120;y+=16){line(ctx,-30,y,10,y+10);line(ctx,w-10,y,w+30,y+10);}
-    ctx.globalAlpha=1;
-  }
-  entities(game) {
-    game.drawOrder.sort((a,b)=>a.y-b.y);
-    for (const p of game.drawOrder) this.player(p);
-    this.ball(game.ball);
-  }
-  player(p) {
-    const ctx=this.ctx, a=this.assetFor(p), bob=Math.sin(p.bob)*3, moving=Math.hypot(p.vx,p.vy)>20;
-    ctx.fillStyle="#0007"; ellipse(ctx,p.x,p.y+17,19,7,true);
-    ctx.save(); ctx.translate(p.x,p.y+bob); if(p.face<0) ctx.scale(-1,1);
-    if (a?.ok) { const sw = 58 * (a.img.naturalWidth / a.img.naturalHeight); ctx.drawImage(a.img, -sw/2, -45, sw, 58); }
-    else {
-      ctx.fillStyle=p.team==="ESP"?"#d71920":"#233cba"; ctx.beginPath(); ctx.roundRect(-15,-28,30,34,8); ctx.fill();
-      ctx.fillStyle=p.keeper?"#36d174":"#ffd95f"; ctx.fillRect(-13,-18,26,8);
-      ctx.fillStyle="#f0c49c"; circle(ctx,0,-38,10,true);
-      ctx.strokeStyle="#111";ctx.lineWidth=5;line(ctx,-8,4,-13,22+(moving?bob:0));line(ctx,8,4,14,22-(moving?bob:0));line(ctx,-15,-12,-25,-2);line(ctx,15,-12,24,-4);
-      ctx.scale(p.face<0?-1:1,1); ctx.fillStyle="#fff"; ctx.font="bold 11px Arial"; ctx.textAlign="center"; ctx.fillText(p.id,0,-8);
+  draw(g, charge = 0, dt = 1 / 60) {
+    const c = this.ctx;
+    this.time += dt;
+    c.fillStyle = "#091c25";
+    c.fillRect(0, 0, this.w, this.h);
+    const bg = c.createRadialGradient(
+      this.cx,
+      this.cy,
+      20,
+      this.cx,
+      this.cy,
+      this.w * 0.65,
+    );
+    bg.addColorStop(0, "#22413e");
+    bg.addColorStop(1, "#08151f");
+    c.fillStyle = bg;
+    c.fillRect(0, 0, this.w, this.h);
+    c.save();
+    c.translate(this.cx, this.cy);
+    if (this.portrait) c.rotate(-Math.PI / 2);
+    c.scale(this.scale, this.scale);
+    c.translate(-500, -310);
+    this.field(c, g);
+    c.restore();
+    const sorted = g.players
+      .slice()
+      .sort((a, b) => this.point(a.x, a.y).y - this.point(b.x, b.y).y);
+    for (const p of sorted) this.player(c, p, g);
+    const b = this.point(g.ball.x, g.ball.y),
+      r = Math.max(4, 8 * this.scale),
+      z = g.ball.z * this.scale;
+    c.fillStyle = "#0005";
+    c.beginPath();
+    c.ellipse(b.x + 2, b.y + 2, r * 1.3, r * 0.65, 0, 0, 7);
+    c.fill();
+    c.fillStyle = "#fcfff0";
+    c.strokeStyle = "#203d3d";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(b.x, b.y - z, r, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#30434b";
+    c.beginPath();
+    c.arc(b.x - 1, b.y - z, r * 0.36, 0, 7);
+    c.fill();
+    if (charge > 0 && g.carrier === g.hero) {
+      const p = this.point(g.hero.x, g.hero.y);
+      c.strokeStyle = "#f6ca72";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(
+        p.x,
+        p.y - 15,
+        25,
+        -Math.PI / 2,
+        -Math.PI / 2 + charge * Math.PI * 2,
+      );
+      c.stroke();
     }
-    ctx.restore();
-    if (p.human) { ctx.strokeStyle="#ffd95f";ctx.lineWidth=3;circle(ctx,p.x,p.y,28); }
+    for (const e of this.effects) {
+      e.life -= dt;
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.vy += 150 * dt;
+      c.globalAlpha = Math.min(1, e.life);
+      c.fillStyle = e.c;
+      c.fillRect(e.x, e.y, 5, 9);
+    }
+    c.globalAlpha = 1;
+    this.effects = this.effects.filter((e) => e.life > 0);
   }
-  assetFor(p){ if(p.team==="ESP") return p.human?this.assets.yamal:(p.keeper?this.assets.keeper:this.assets.mate); return p.keeper?this.assets.keeperRival:this.assets.rival; }
-  ball(b) {
-    const ctx=this.ctx, r=10 + b.z*0.012, sx=1+b.squash*.35, sy=1-b.squash*.25;
-    ctx.fillStyle="#0006"; ellipse(ctx,b.x+b.z*.08,b.y+11+b.z*.18,10/(1+b.z*.012),4/(1+b.z*.01),true);
-    ctx.save(); ctx.translate(b.x,b.y-b.z); ctx.scale(sx,sy);
-    if(this.assets.ball?.ok) ctx.drawImage(this.assets.ball.img,-r,-r,r*2,r*2);
-    else { ctx.fillStyle="#fff";circle(ctx,0,0,r,true);ctx.fillStyle="#111";for(let i=0;i<5;i++){circle(ctx,Math.cos(i*1.26)*r*.45,Math.sin(i*1.26)*r*.45,r*.18,true);} }
-    ctx.restore();
+  field(c, g) {
+    c.fillStyle = "#0a141c";
+    c.fillRect(-85, -83, 1170, 786);
+    // Reusable stadium geometry stays separate from the painted character art.
+    for (let row = 0; row < 4; row++)
+      for (let i = 0; i < 105; i++) {
+        c.fillStyle = ["#395760", "#897963", "#34474e", "#a44037", "#537578"][
+          (i * 7 + row * 3) % 5
+        ];
+        c.fillRect(-70 + i * 11, -76 + row * 12, 5, 5);
+        c.fillRect(-70 + i * 11, 647 + row * 12, 5, 5);
+      }
+    c.fillStyle = "#182f36";
+    c.fillRect(-60, -27, 1120, 18);
+    c.fillRect(-60, 629, 1120, 18);
+    c.font = "bold 9px Arial";
+    c.textAlign = "center";
+    c.fillStyle = "#b3c5bd";
+    for (let i = 0; i < 5; i++) {
+      c.fillText(
+        i % 2 ? "MAKE IT COUNT" : "CAMINO A LA GLORIA",
+        100 + i * 200,
+        -15,
+      );
+      c.fillText(
+        i % 2 ? "CHATA GAMES" : "YOUR NUMBER. YOUR NATION.",
+        100 + i * 200,
+        641,
+      );
+    }
+    c.shadowColor = "#000a";
+    c.shadowBlur = 25;
+    c.fillStyle = "#287552";
+    c.fillRect(-8, -8, 1016, 636);
+    c.shadowBlur = 0;
+    for (let i = 0; i < 10; i++) {
+      c.fillStyle = i % 2 ? "#337f59" : "#2b7552";
+      c.fillRect(i * 100, 0, 100, 620);
+    }
+    c.drawImage(this.assets.turf, 0, 0, 1000, 620);
+    c.fillStyle = "#1b6b6744";
+    c.fillRect(0, 0, 1000, 620);
+    const light = c.createLinearGradient(0, 0, 0, 620);
+    light.addColorStop(0, "#c3ef970b");
+    light.addColorStop(0.5, "#d5f6a510");
+    light.addColorStop(1, "#092e2325");
+    c.fillStyle = light;
+    c.fillRect(0, 0, 1000, 620);
+    c.lineWidth = 2.5;
+    c.strokeStyle = "#d7ebcbab";
+    c.strokeRect(0, 0, 1000, 620);
+    c.beginPath();
+    c.moveTo(500, 0);
+    c.lineTo(500, 620);
+    c.stroke();
+    c.beginPath();
+    c.arc(500, 310, 84, 0, 7);
+    c.stroke();
+    for (const side of [0, 1]) {
+      c.save();
+      if (side) {
+        c.translate(1000, 620);
+        c.rotate(Math.PI);
+      }
+      c.strokeRect(0, 155, 152, 310);
+      c.strokeRect(0, 235, 57, 150);
+      c.beginPath();
+      c.arc(110, 310, 3, 0, 7);
+      c.fillStyle = "#e4efd9";
+      c.fill();
+      c.beginPath();
+      c.arc(110, 310, 84, -1.04, 1.04);
+      c.stroke();
+      c.fillStyle = "#081e2daa";
+      c.fillRect(-36, 241, 36, 138);
+      c.strokeStyle = "#bfd1cc55";
+      c.lineWidth = 1;
+      for (let x = -36; x <= 0; x += 9) {
+        c.beginPath();
+        c.moveTo(x, 241);
+        c.lineTo(x, 379);
+        c.stroke();
+      }
+      for (let y = 241; y <= 379; y += 10) {
+        c.beginPath();
+        c.moveTo(-36, y);
+        c.lineTo(0, y);
+        c.stroke();
+      }
+      c.strokeStyle = "#f7f4df";
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(0, 241);
+      c.lineTo(-36, 241);
+      c.lineTo(-36, 379);
+      c.lineTo(0, 379);
+      c.stroke();
+      c.restore();
+    }
+    c.fillStyle = "#e4efd9";
+    c.beginPath();
+    c.arc(500, 310, 4, 0, 7);
+    c.fill();
+    c.globalAlpha = 0.1;
+    c.fillStyle = "#ecf4d8";
+    c.font = "bold italic 56px Arial";
+    c.textAlign = "center";
+    c.fillText("GLORIA", 500, 470);
+    c.globalAlpha = 1;
   }
-  particles(game, ox, oy) {
-    const ctx=this.ctx; ctx.save();
-    for (const p of game.particles) if(p.life>0){ctx.globalAlpha=Math.min(1,p.life*3);ctx.fillStyle=p.c;ctx.fillRect(p.x+ox,p.y+oy,3,3);}
-    for (const p of game.confetti) if(p.life>0){ctx.globalAlpha=Math.min(1,p.life);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,8,5);}
-    ctx.globalAlpha=1;ctx.restore();
+  player(c, p, g) {
+    const v = this.point(p.x, p.y),
+      hero = p === g.hero,
+      moving = Math.hypot(p.vx, p.vy) > 5;
+    const size = Math.max(this.portrait ? 27 : 26, 61 * this.scale),
+      bob = moving ? Math.sin(this.time * 16 + p.number) * size * 0.035 : 0;
+    c.fillStyle = "#05251f66";
+    c.beginPath();
+    c.ellipse(v.x, v.y + 1, size * 0.3, size * 0.12, 0, 0, 7);
+    c.fill();
+    if (hero) {
+      c.strokeStyle = "#ffe39a";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(v.x, v.y + 2, size * 0.37, size * 0.17, 0, 0, 7);
+      c.stroke();
+      c.fillStyle = "#ffe39a";
+      c.beginPath();
+      c.moveTo(v.x - 4, v.y - size - 11);
+      c.lineTo(v.x + 4, v.y - size - 11);
+      c.lineTo(v.x, v.y - size - 5);
+      c.fill();
+    }
+    const img =
+      this.assets.players[
+        p.keeper ? 5 : p.team ? g.opponent.sprite : hero ? 0 : 1
+      ];
+    if (img) {
+      const width = (size * img.width) / img.height;
+      c.save();
+      c.translate(v.x, v.y + bob);
+      if (p.face < 0) c.scale(-1, 1);
+      c.drawImage(img, -width / 2, -size, width, size);
+      c.restore();
+    }
+    c.fillStyle = hero ? "#ffe7a4" : p.team ? g.opponent.color : "#fff0e4";
+    c.font = `bold ${Math.max(8, 10 * this.scale)}px Arial`;
+    c.textAlign = "center";
+    c.fillText(
+      hero ? "19 · YOU" : String(p.number),
+      v.x,
+      v.y + Math.max(12, 15 * this.scale),
+    );
+    if (g.carrier === p && !hero) {
+      c.fillStyle = "#ffffff";
+      c.beginPath();
+      c.arc(v.x, v.y - size - 4, 2, 0, 7);
+      c.fill();
+    }
   }
 }
-function line(ctx,x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
-function circle(ctx,x,y,r,fill=false){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);fill?ctx.fill():ctx.stroke();}
-function ellipse(ctx,x,y,rx,ry,fill=false){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);fill?ctx.fill():ctx.stroke();}
-function clamp(v,a,b){return Math.max(a,Math.min(b,v));}

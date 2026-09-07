@@ -1,87 +1,154 @@
 export class Input {
-  constructor(audio) {
-    this.audio = audio;
-    this.move = { x: 0, y: 0 };
+  constructor(portrait, active) {
+    this.portrait = portrait;
+    this.active = active;
     this.keys = new Set();
-    this.passPressed = false;
-    this.shootHeld = false;
-    this.shootReleased = false;
-    this.sprint = false;
-    this.joyId = null;
-    this.joyOrigin = { x: 0, y: 0 };
+    this.reset();
+    addEventListener("keydown", (e) => {
+      if (!active() || e.target.matches("button,select,input")) return;
+      if (
+        [
+          "ArrowUp",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowRight",
+          " ",
+          "Shift",
+        ].includes(e.key)
+      )
+        e.preventDefault();
+      this.keys.add(e.code);
+      if (e.repeat) return;
+      if (e.code === "KeyX" || e.code === "Space") this.pass = true;
+      if (e.code === "KeyC") this.charging = true;
+    });
+    addEventListener("keyup", (e) => {
+      this.keys.delete(e.code);
+      if (e.code === "KeyC" && this.charging) {
+        this.shot = this.charge;
+        this.charging = false;
+      }
+    });
+    const joy = document.querySelector("#joystick"),
+      stick = document.querySelector("#stick");
+    const move = (e) => {
+      const r = joy.getBoundingClientRect();
+      let x = (e.clientX - r.left - r.width / 2) / 34,
+        y = (e.clientY - r.top - r.height / 2) / 34;
+      const d = Math.max(1, Math.hypot(x, y));
+      this.joy = { x: x / d, y: y / d };
+      stick.style.transform = `translate(${(x / d) * 28}px,${(y / d) * 28}px)`;
+    };
+    joy.addEventListener("pointerdown", (e) => {
+      if (!active() || this.joyId != null) return;
+      e.preventDefault();
+      joy.setPointerCapture(e.pointerId);
+      this.joyId = e.pointerId;
+      move(e);
+    });
+    joy.addEventListener("pointermove", (e) => {
+      if (e.pointerId === this.joyId) move(e);
+    });
+    const end = (e) => {
+      if (e.pointerId !== this.joyId) return;
+      this.joyId = null;
+      this.joy = { x: 0, y: 0 };
+      stick.style.transform = "";
+    };
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+      joy.addEventListener(type, end);
+    this.bind(
+      "pass",
+      () => {
+        this.pass = true;
+      },
+      () => {},
+    );
+    this.bind(
+      "shoot",
+      () => {
+        this.charging = true;
+        this.charge = 0;
+      },
+      (cancel) => {
+        if (this.charging && !cancel) this.shot = this.charge;
+        this.charging = false;
+      },
+    );
+    this.bind(
+      "sprint",
+      () => {
+        this.sprint = true;
+      },
+      () => {
+        this.sprint = false;
+      },
+    );
+    addEventListener("blur", () => this.reset());
+  }
+  bind(id, down, up) {
+    const b = document.getElementById(id);
+    let pointer = null;
+    b.addEventListener("pointerdown", (e) => {
+      if (!this.active() || pointer != null) return;
+      e.preventDefault();
+      pointer = e.pointerId;
+      b.setPointerCapture(pointer);
+      b.classList.add("active");
+      down();
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      b.addEventListener(type, (e) => {
+        if (pointer !== e.pointerId) return;
+        pointer = null;
+        b.classList.remove("active");
+        up(type !== "pointerup");
+      });
+    }
+  }
+  reset() {
+    this.keys?.clear();
     this.joy = { x: 0, y: 0 };
-    this.buttons = { pass: null, shoot: null, sprint: null };
+    this.joyId = null;
+    this.pass = false;
+    this.shot = null;
+    this.charging = false;
     this.charge = 0;
-    this.bind();
-  }
-  bind() {
-    const unlock = () => this.audio.unlock();
-    addEventListener("pointerdown", unlock, { once: true });
-    addEventListener("keydown", e => { unlock(); this.key(e, true); });
-    addEventListener("keyup", e => this.key(e, false));
-    document.querySelectorAll("button").forEach(b => b.addEventListener("click", unlock));
-    const layer = document.getElementById("touch");
-    layer.addEventListener("touchstart", e => this.touch(e, "start"), { passive: false });
-    layer.addEventListener("touchmove", e => this.touch(e, "move"), { passive: false });
-    layer.addEventListener("touchend", e => this.touch(e, "end"), { passive: false });
-    layer.addEventListener("touchcancel", e => this.touch(e, "end"), { passive: false });
-  }
-  key(e, down) {
-    const k = e.key.toLowerCase();
-    if (["arrowup","arrowdown","arrowleft","arrowright"," ","shift","x","c","w","a","s","d","enter"].includes(k)) e.preventDefault();
-    if (down) this.keys.add(k); else this.keys.delete(k);
-    if (down && k === "x") this.passPressed = true;
-    if (k === "c") { if (!down && this.shootHeld) this.shootReleased = true; this.shootHeld = down; }
-    this.sprint = this.keys.has("shift");
-  }
-  touch(e, type) {
-    e.preventDefault();
+    this.sprint = false;
+    document
+      .querySelectorAll(".action.active")
+      .forEach((b) => b.classList.remove("active"));
     const stick = document.getElementById("stick");
-    const knob = stick.firstElementChild;
-    const changed = Array.from(e.changedTouches);
-    if (type === "start") {
-      for (const t of changed) {
-        const el = document.elementFromPoint(t.clientX, t.clientY);
-        if (el?.closest("#passBtn")) { this.buttons.pass = t.identifier; this.passPressed = true; continue; }
-        if (el?.closest("#shootBtn")) { this.buttons.shoot = t.identifier; this.shootHeld = true; continue; }
-        if (el?.closest("#sprintBtn")) { this.buttons.sprint = t.identifier; this.sprint = true; continue; }
-        if (t.clientX < innerWidth * 0.58 && this.joyId == null) {
-          this.joyId = t.identifier; this.joyOrigin.x = t.clientX; this.joyOrigin.y = t.clientY;
-          stick.style.left = `${t.clientX}px`; stick.style.top = `${t.clientY}px`; stick.classList.remove("hidden");
-        }
-      }
-    }
-    for (const t of changed) {
-      if (t.identifier === this.joyId && type !== "end") {
-        const dx = t.clientX - this.joyOrigin.x, dy = t.clientY - this.joyOrigin.y;
-        const d = Math.hypot(dx, dy), m = Math.min(44, d), a = Math.atan2(dy, dx);
-        const out = d < 10 ? 0 : Math.min(1, (d - 10) / 58);
-        this.joy.x = Math.cos(a) * out; this.joy.y = Math.sin(a) * out;
-        knob.style.transform = `translate(${Math.cos(a) * m}px,${Math.sin(a) * m}px)`;
-      }
-    }
-    if (type === "end") {
-      for (const t of changed) {
-        if (t.identifier === this.joyId) { this.joyId = null; this.joy.x = this.joy.y = 0; stick.classList.add("hidden"); knob.style.transform = ""; }
-        if (t.identifier === this.buttons.pass) this.buttons.pass = null;
-        if (t.identifier === this.buttons.shoot) { this.buttons.shoot = null; this.shootReleased = true; this.shootHeld = false; }
-        if (t.identifier === this.buttons.sprint) { this.buttons.sprint = null; this.sprint = false; }
-      }
-    }
+    if (stick) stick.style.transform = "";
   }
   frame(dt) {
-    let x = this.joy.x, y = this.joy.y;
-    if (this.keys.has("a") || this.keys.has("arrowleft")) x -= 1;
-    if (this.keys.has("d") || this.keys.has("arrowright")) x += 1;
-    if (this.keys.has("w") || this.keys.has("arrowup")) y -= 1;
-    if (this.keys.has("s") || this.keys.has("arrowdown")) y += 1;
-    const l = Math.hypot(x, y) || 1;
-    this.move.x += (x / l - this.move.x) * Math.min(1, dt * 14);
-    this.move.y += (y / l - this.move.y) * Math.min(1, dt * 14);
-    if (!x && !y) { this.move.x *= 0.75; this.move.y *= 0.75; }
-    if (this.shootHeld) this.charge = Math.min(1, this.charge + dt * 0.9);
-    document.getElementById("shootBtn").style.setProperty("--charge", this.charge);
+    if (this.charging) this.charge = Math.min(1, this.charge + dt / 0.8);
+    let x =
+        this.joy.x +
+        (this.keys.has("KeyD") || this.keys.has("ArrowRight") ? 1 : 0) -
+        (this.keys.has("KeyA") || this.keys.has("ArrowLeft") ? 1 : 0),
+      y =
+        this.joy.y +
+        (this.keys.has("KeyS") || this.keys.has("ArrowDown") ? 1 : 0) -
+        (this.keys.has("KeyW") || this.keys.has("ArrowUp") ? 1 : 0);
+    if (this.portrait()) {
+      const sx = x;
+      x = -y;
+      y = sx;
+    }
+    const result = {
+      x,
+      y,
+      pass: this.pass,
+      shot: this.shot,
+      sprint:
+        this.sprint ||
+        this.keys.has("ShiftLeft") ||
+        this.keys.has("ShiftRight"),
+    };
+    this.pass = false;
+    this.shot = null;
+    if (!this.charging) this.charge = 0;
+    return result;
   }
-  consumePass() { const v = this.passPressed; this.passPressed = false; return v; }
-  consumeShot() { const v = this.shootReleased; this.shootReleased = false; return v; }
 }
